@@ -18,8 +18,8 @@ jobs:
           swift --version
           xcodebuild -version
 
-      - name: 安装 XcodeGen + ldid
-        run: brew install xcodegen ldid
+      - name: 安装 XcodeGen
+        run: brew install xcodegen
 
       - name: 生成工程
         run: xcodegen generate
@@ -40,15 +40,8 @@ jobs:
             DEVELOPMENT_TEAM="" \
             build 2>&1 | tee build.log | tail -n 200
 
-      - name: 用 ldid 写入 entitlements（TrollStore 靠它拿 platform-application / HID 权限）
-        run: |
-          APP="build/Build/Products/Release-iphoneos/FudaiEye.app"
-          test -d "$APP"
-          ldid -SApp/FudaiEye.entitlements "$APP/FudaiEye"
-          ldid -SBroadcastExtension/FudaiEyeBroadcast.entitlements "$APP/PlugIns/FudaiEyeBroadcast.appex/FudaiEyeBroadcast"
-          echo "--- 主二进制 entitlements:"
-          ldid -e "$APP/FudaiEye"
-          strings "$APP/FudaiEye" | grep -q "platform-application" || { echo "entitlements 没进去"; exit 1; }
+      # 说明: 参考工程实测其「未签名、无 embedded entitlements」的 IPA 在 TrollStore 下 HID 注入可用，
+      # TrollStore 安装时会自己补 platform-application / no-sandbox，所以这里不做额外签名。
 
       - name: 打包 IPA
         run: |
@@ -74,3 +67,4 @@ jobs:
           name: FudaiEye-unsigned-ipa
           path: FudaiEye-unsigned.ipa
           overwrite: true
+
