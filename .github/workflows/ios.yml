@@ -35,11 +35,18 @@ jobs:
             -sdk iphoneos \
             -destination 'generic/platform=iOS' \
             -derivedDataPath build \
-            CODE_SIGNING_ALLOWED=NO \
-            CODE_SIGNING_REQUIRED=NO \
-            CODE_SIGN_IDENTITY="" \
+            CODE_SIGNING_ALLOWED=YES \
+            CODE_SIGNING_REQUIRED=YES \
+            CODE_SIGN_IDENTITY="-" \
             DEVELOPMENT_TEAM="" \
+            CODE_SIGN_STYLE=Manual \
             build 2>&1 | tee build.log | tail -n 200
+
+      - name: 校验 entitlements 已嵌入
+        run: |
+          BIN="build/Build/Products/Release-iphoneos/FudaiEye.app/FudaiEye"
+          strings "$BIN" | grep -E "platform-application|hid.client.event-dispatch|no-sandbox" | sort -u
+          strings "$BIN" | grep -q "platform-application" || { echo "entitlements 没进二进制，TrollStore 装上 HID 会不可用"; exit 1; }
 
       - name: 打包 IPA
         run: |
@@ -66,3 +73,4 @@ jobs:
           name: FudaiEye-unsigned-ipa
           path: FudaiEye-unsigned.ipa
           overwrite: true
+
