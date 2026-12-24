@@ -3,8 +3,14 @@ on: [push, workflow_dispatch]
 
 jobs:
   ipa:
-    runs-on: macos-latest
-    timeout-minutes: 45
+    # macOS 托管机器 2026 起容量紧张：同时排多个标签，任一成功即可；fail-fast 关掉避免互相拖累
+    strategy:
+      fail-fast: false
+      max-parallel: 3
+      matrix:
+        label: [macos-latest, macos-15-intel, macos-26-intel]
+    runs-on: ${{ matrix.label }}
+    timeout-minutes: 60
     steps:
       - uses: actions/checkout@v4
 
@@ -49,7 +55,7 @@ jobs:
         if: always()
         uses: actions/upload-artifact@v4
         with:
-          name: logs
+          name: logs-${{ matrix.label }}
           path: build.log
           if-no-files-found: ignore
 
@@ -59,3 +65,4 @@ jobs:
         with:
           name: FudaiEye-unsigned-ipa
           path: FudaiEye-unsigned.ipa
+          overwrite: true
