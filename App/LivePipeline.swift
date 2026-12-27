@@ -97,10 +97,14 @@ final class LivePipeline {
 
         // 每 2 秒把送进 OCR 的那张图落盘，Files App -> 我的 iPhone -> 福袋助手 -> FudaiEye/frame.png
         let dumpNow = CFAbsoluteTimeGetCurrent()
-        if dumpNow - lastDumpAt > 2.0, let cgDump = FudaiDetector.makeCGImage(frame) {
+        if dumpNow - lastDumpAt > 2.0 {
             lastDumpAt = dumpNow
-            let docs = FileManager.default.urls(for: .documentDirectory, in: .userDomainMask)[0]
-            FrameDump.savePNG(cgDump, to: docs.appendingPathComponent("FudaiEye/frame.png"))
+            if let cgDump = FudaiDetector.makeCGImage(frame) {
+                let docs = FileManager.default.urls(for: .documentDirectory, in: .userDomainMask)[0]
+                FrameDump.savePNG(cgDump, to: docs.appendingPathComponent("FudaiEye/frame.png"))
+            } else {
+                AppModel.shared.log("makeCGImage 失败 w=\(frame.width) h=\(frame.height) bytes=\(frame.bgra.count)")
+            }
         }
 
         let t0 = CFAbsoluteTimeGetCurrent()
@@ -149,6 +153,7 @@ final class LivePipeline {
         }
     }
 }
+
 
 
 
