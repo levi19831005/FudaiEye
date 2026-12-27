@@ -1,0 +1,7 @@
+out/
+build/
+Payload/
+*.ipa
+*.zip
+*.log
+.DS_Store
