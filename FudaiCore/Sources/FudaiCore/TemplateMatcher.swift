@@ -22,7 +22,8 @@ public enum TemplateBank {
     public static func load(dir: URL) -> [Template] {
         var out: [Template] = []
         guard let items = try? FileManager.default.contentsOfDirectory(at: dir, includingPropertiesForKeys: nil) else { return out }
-        for u in items where u.pathExtension.lowercased() == "png" {
+        let exts: Set<String> = ["png", "jpg", "jpeg"]
+        for u in items where exts.contains(u.pathExtension.lowercased()) {
             guard let img = UIImage(contentsOfFile: u.path)?.cgImage else { continue }
             let name = u.deletingPathExtension().lastPathComponent
             let prioFile = u.deletingPathExtension().appendingPathExtension("txt")
@@ -163,3 +164,4 @@ public enum TemplateMatcher {
         return out
     }
 }
+
