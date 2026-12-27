@@ -68,7 +68,7 @@ final class Settings: ObservableObject {
             "tapIntervalMs": 800.0,
             "cooldownMs": 3000.0,
             "rotationRaw": 0,
-            "keywordsText": "立即参与,0\n参与福袋,1\n参与抽奖,2\n去参与,3\n参与,4\n发送,5\n关注主播,6\n加入粉丝团,7\n我知道了,8\n知道了,9",
+            "keywordsText": "立即参与,0\n参与福袋,1\n参与抽奖,2\n去参与,3\n参与,4\n福袋,5\n发送,6\n关注主播,7\n加入粉丝团,8\n我知道了,9\n知道了,10",
             "templatePriorityText": "fudai,10\nclose,12",
         ])
         autoTapEnabled = ud.bool(forKey: "autoTapEnabled")
@@ -84,9 +84,14 @@ final class Settings: ObservableObject {
         cooldownMs = ud.double(forKey: "cooldownMs")
         rotationRaw = ud.integer(forKey: "rotationRaw")
         keywordsText = ud.string(forKey: "keywordsText") ?? ""
+        // 迁移：老版本存的词表里没有「福袋」，补一条（福袋挂件下面一般有「福袋」两个字）
+        if !keywordsText.contains("福袋") {
+            keywordsText += "\n福袋,5"
+        }
         templatePriorityText = ud.string(forKey: "templatePriorityText") ?? ""
     }
 }
+
 
 
 

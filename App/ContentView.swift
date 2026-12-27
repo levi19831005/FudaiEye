@@ -68,7 +68,7 @@ struct ContentView: View {
                 Section(header: Text("④ 阈值与节奏")) {
                     slider("OCR 置信度下限", value: $settings.minScore, range: 0.1...0.9, fmt: "%.2f")
                     slider("文字框最小高度", value: $settings.minBoxHeight, range: 0.005...0.06, fmt: "%.3f")
-                    slider("模板匹配下限", value: $settings.templateMinScore, range: 0.5...0.98, fmt: "%.2f")
+                    slider("模板匹配下限", value: $settings.templateMinScore, range: 0.3...0.98, fmt: "%.2f")
                     slider("两次点击最小间隔 ms", value: $settings.tapIntervalMs, range: 200...5000, fmt: "%.0f")
                     slider("同一目标冷却 ms", value: $settings.cooldownMs, range: 500...15000, fmt: "%.0f")
                     Picker("画面旋转", selection: $settings.rotationRaw) {
@@ -122,6 +122,7 @@ struct ContentView: View {
         }
     }
 }
+
 
 
 
