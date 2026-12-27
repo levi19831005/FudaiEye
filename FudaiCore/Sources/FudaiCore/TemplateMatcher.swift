@@ -1,6 +1,7 @@
 // TemplateMatcher.swift
-// 粗粒度模板匹配（盒式下采样 + 积分图 + NCC），用于没有文字的图标类目标（福袋图标、关闭 × 等）
-// 模板放 App 沙盒 Documents/FudaiEye/templates/*.png，文件名即标签（如 fudai.png -> "fudai"）
+// 模板匹配（灰度 + 积分图 + NCC）。自适应下采样：保证下采样后模板短边 >= 12px，
+// 这样 30x24 这种小图标也不会被 8 倍下采样压成 3x3 废掉。
+// 模板放 Documents/FudaiEye/templates/，文件名即标签（fudai.jpg -> "fudai"）
 
 import Foundation
 import UIKit
@@ -10,7 +11,7 @@ public struct Template {
     public let priority: Int
     public let w: Int
     public let h: Int
-    public let gray: [Float]     // 0..1，行优先
+    public let gray: [Float]
 
     public init(name: String, priority: Int, w: Int, h: Int, gray: [Float]) {
         self.name = name; self.priority = priority; self.w = w; self.h = h; self.gray = gray
@@ -18,7 +19,6 @@ public struct Template {
 }
 
 public enum TemplateBank {
-    /// 从目录加载所有 png（文件名=标签，默认优先级 20；同目录下 名字.txt 可写优先级数字）
     public static func load(dir: URL) -> [Template] {
         var out: [Template] = []
         guard let items = try? FileManager.default.contentsOfDirectory(at: dir, includingPropertiesForKeys: nil) else { return out }
@@ -36,7 +36,7 @@ public enum TemplateBank {
 
     static func makeTemplate(name: String, priority: Int, cg: CGImage) -> Template? {
         let w = cg.width, h = cg.height
-        guard w > 0, h > 0, w <= 400, h <= 400 else { return nil }
+        guard w >= 8, h >= 8, w <= 400, h <= 400 else { return nil }
         var buf = [UInt8](repeating: 0, count: w * h * 4)
         guard let ctx = CGContext(data: &buf, width: w, height: h, bitsPerComponent: 8, bytesPerRow: w * 4,
                                   space: CGColorSpaceCreateDeviceRGB(),
@@ -53,13 +53,23 @@ public enum TemplateBank {
 
 public enum TemplateMatcher {
 
-    /// 把 BGRA 帧盒式下采样成灰度
+    public struct Best {
+        public let name: String
+        public let score: Float
+        public let nx: Double
+        public let ny: Double
+    }
+
+    /// 最近一次匹配里得分最高的模板（不管有没有过阈值），用于日志调参
+    public static var lastBest: Best? = nil
+
     static func grayFrame(_ f: RawFrame, scale: Int) -> (w: Int, h: Int, px: [Float])? {
         let sw = f.width / scale, sh = f.height / scale
         guard sw > 8, sh > 8 else { return nil }
         var out = [Float](repeating: 0, count: sw * sh)
         let bgra = f.bgra
         let rowBytes = f.width * 4
+        let s2 = scale * scale
         for y in 0..<sh {
             for x in 0..<sw {
                 var acc: Float = 0
@@ -71,7 +81,7 @@ public enum TemplateMatcher {
                         acc += 0.114 * b + 0.587 * g + 0.299 * r
                     }
                 }
-                out[y * sw + x] = acc / Float(scale * scale) / 255.0
+                out[y * sw + x] = acc / Float(s2) / 255.0
             }
         }
         return (sw, sh, out)
@@ -79,7 +89,7 @@ public enum TemplateMatcher {
 
     static func grayTemplate(_ t: Template, scale: Int) -> (w: Int, h: Int, px: [Float])? {
         let tw = t.w / scale, th = t.h / scale
-        guard tw >= 3, th >= 3 else { return nil }
+        guard tw >= 6, th >= 6 else { return nil }
         var out = [Float](repeating: 0, count: tw * th)
         for y in 0..<th {
             for x in 0..<tw {
@@ -95,14 +105,24 @@ public enum TemplateMatcher {
         return (tw, th, out)
     }
 
-    public static func match(frame: RawFrame, templates: [Template], minScore: Float, scale: Int) -> [Detection] {
-        guard let fg = grayFrame(frame, scale: scale) else { return [] }
+    public static func match(frame: RawFrame, templates: [Template], minScore: Float) -> [Detection] {
         var out: [Detection] = []
+        var bestOverall: Best? = nil
+        var frameCache: [Int: (w: Int, h: Int, px: [Float])] = [:]
+
         for t in templates {
+            let short = min(t.w, t.h)
+            let scale = max(1, min(4, short / 12))          // 短边 12~23 ->1, 24~47 ->2, 48~95 ->3, >=96 ->4
+            let fg: (w: Int, h: Int, px: [Float])
+            if let c = frameCache[scale] { fg = c }
+            else if let c = grayFrame(frame, scale: scale) { frameCache[scale] = c; fg = c }
+            else { continue }
+
             guard let tg = grayTemplate(t, scale: scale) else { continue }
             let tw = tg.w, th = tg.h
             guard tw < fg.w, th < fg.h else { continue }
-            // 模板统计量
+            let step = (scale == 1) ? 3 : 2
+
             var tsum: Float = 0, tsq: Float = 0
             for v in tg.px { tsum += v; tsq += v * v }
             let n = Float(tw * th)
@@ -110,7 +130,6 @@ public enum TemplateMatcher {
             let tvar = max(tsq / n - tmean * tmean, 1e-6)
             let tstd = tvar.squareRoot()
 
-            // 帧的积分图（用于 O(1) 求窗口均值/方差）
             let iw = fg.w + 1, ih = fg.h + 1
             var ii = [Float](repeating: 0, count: iw * ih)
             var ii2 = [Float](repeating: 0, count: iw * ih)
@@ -123,18 +142,16 @@ public enum TemplateMatcher {
                     ii2[(y + 1) * iw + (x + 1)] = ii2[y * iw + (x + 1)] + rs2
                 }
             }
-            func boxSum(_ t: [Float], _ x: Int, _ y: Int) -> Float {
-                let a = t[(y + th) * iw + (x + tw)]
-                let b = t[y * iw + (x + tw)]
-                let c = t[(y + th) * iw + x]
-                let d = t[y * iw + x]
-                return a - b - c + d
+            @inline(__always) func boxSum(_ t: [Float], _ x: Int, _ y: Int) -> Float {
+                t[(y + th) * iw + (x + tw)] - t[y * iw + (x + tw)] - t[(y + th) * iw + x] + t[y * iw + x]
             }
 
             var best: Float = -1
             var bestX = 0, bestY = 0
-            for y in 0...(fg.h - th) {
-                for x in 0...(fg.w - tw) {
+            var y = 0
+            while y <= fg.h - th {
+                var x = 0
+                while x <= fg.w - tw {
                     let s = boxSum(ii, x, y)
                     let s2 = boxSum(ii2, x, y)
                     let wmean = s / n
@@ -143,25 +160,28 @@ public enum TemplateMatcher {
                     for ty in 0..<th {
                         let frow = (y + ty) * fg.w + x
                         let trow = ty * tw
-                        for tx in 0..<tw {
-                            dot += fg.px[frow + tx] * tg.px[trow + tx]
-                        }
+                        for tx in 0..<tw { dot += fg.px[frow + tx] * tg.px[trow + tx] }
                     }
-                    let cov = dot / n - wmean * tmean
-                    let ncc = cov / (tstd * wvar.squareRoot())
+                    let ncc = (dot / n - wmean * tmean) / (tstd * wvar.squareRoot())
                     if ncc > best { best = ncc; bestX = x; bestY = y }
+                    x += step
                 }
+                y += step
+            }
+
+            let nx = (Double(bestX) + Double(tw) / 2.0) / Double(fg.w)
+            let ny = (Double(bestY) + Double(th) / 2.0) / Double(fg.h)
+            if bestOverall == nil || best > bestOverall!.score {
+                bestOverall = Best(name: t.name, score: best, nx: nx, ny: ny)
             }
             if best >= minScore {
-                let nx = (Double(bestX) + Double(tw) / 2.0) / Double(fg.w)
-                let ny = (Double(bestY) + Double(th) / 2.0) / Double(fg.h)
                 let box = CGRect(x: Double(bestX) / Double(fg.w), y: Double(bestY) / Double(fg.h),
                                  width: Double(tw) / Double(fg.w), height: Double(th) / Double(fg.h))
                 out.append(Detection(label: t.name, score: best, nx: nx, ny: ny, box: box,
                                      source: "tpl", priority: t.priority))
             }
         }
+        lastBest = bestOverall
         return out
     }
 }
-

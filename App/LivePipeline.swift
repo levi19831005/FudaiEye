@@ -47,9 +47,13 @@ final class LivePipeline {
         if now - templatesLoadedAt < 5 { return }
         templatesLoadedAt = now
         let prio = Settings.shared.templatePriorities
-        templates = TemplateBank.load(dir: templatesDir).map {
+        let loaded = TemplateBank.load(dir: templatesDir).map {
             Template(name: $0.name, priority: prio[$0.name] ?? $0.priority, w: $0.w, h: $0.h, gray: $0.gray)
         }
+        if loaded.count != templates.count || loaded.map({ $0.name }) != templates.map({ $0.name }) {
+            AppModel.shared.log("模板重载: \(loaded.count) 个 -> " + (loaded.isEmpty ? "(空)" : loaded.map { "\($0.name)(\($0.w)x\($0.h))" }.joined(separator: ",")))
+        }
+        templates = loaded
     }
 
     private func tick() {
@@ -142,10 +146,10 @@ final class LivePipeline {
             lastOcrLogAt = now
             let err = FudaiDetector.lastOCRError ?? "无错误"
             let seen = FudaiDetector.lastOCRStrings.joined(separator: " | ")
-            let langs = FudaiDetector.supportedLanguages.prefix(6).joined(separator: ",")
-            AppModel.shared.log(String(format: "未命中 %.0fms %dx%d 亮度=%d 源格式=%@ | OCR=%@ | 语言=%@ | 看到: %@",
+            let tplBest = TemplateMatcher.lastBest.map { String(format: "%@:%.2f", $0.name, $0.score) } ?? "-"
+            AppModel.shared.log(String(format: "未命中 %.0fms %dx%d 亮度=%d 源格式=%@ | 模板最高=%@ | OCR=%@ | 看到: %@",
                                        ms, frame.width, frame.height, brightness,
-                                       FrameProtocol.fourCC(FrameServer.lastPixelFormat), err, langs,
+                                       FrameProtocol.fourCC(FrameServer.lastPixelFormat), tplBest, err,
                                        seen.isEmpty ? "(空)" : seen))
         }
         OverlayManager.shared.update(OverlayState(detections: dets, banner: banner, tappedLabel: tapped))
@@ -160,6 +164,7 @@ final class LivePipeline {
         }
     }
 }
+
 
 
 
