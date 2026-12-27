@@ -8,6 +8,7 @@ final class Settings: ObservableObject {
     private let d = UserDefaults.standard
 
     @Published var autoTapEnabled: Bool { didSet { d.set(autoTapEnabled, forKey: "autoTapEnabled") } }
+    @Published var dryRun: Bool { didSet { d.set(dryRun, forKey: "dryRun") } }
     @Published var overlayEnabled: Bool {
         didSet {
             d.set(overlayEnabled, forKey: "overlayEnabled")
@@ -56,11 +57,12 @@ final class Settings: ObservableObject {
         let ud = UserDefaults.standard
         ud.register(defaults: [
             "autoTapEnabled": false,
+            "dryRun": false,
             "overlayEnabled": true,
             "keepAliveEnabled": true,
             "ocrEnabled": true,
             "templateEnabled": true,
-            "minScore": 0.30,
+            "minScore": 0.45,
             "templateMinScore": 0.70,
             "minBoxHeight": 0.012,
             "tapIntervalMs": 800.0,
@@ -70,6 +72,7 @@ final class Settings: ObservableObject {
             "templatePriorityText": "fudai,10\nclose,12",
         ])
         autoTapEnabled = ud.bool(forKey: "autoTapEnabled")
+        dryRun = ud.bool(forKey: "dryRun")
         overlayEnabled = ud.bool(forKey: "overlayEnabled")
         keepAliveEnabled = ud.bool(forKey: "keepAliveEnabled")
         ocrEnabled = ud.bool(forKey: "ocrEnabled")
@@ -84,5 +87,6 @@ final class Settings: ObservableObject {
         templatePriorityText = ud.string(forKey: "templatePriorityText") ?? ""
     }
 }
+
 
 

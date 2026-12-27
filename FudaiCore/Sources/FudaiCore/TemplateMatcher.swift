@@ -127,7 +127,8 @@ public enum TemplateMatcher {
             for v in tg.px { tsum += v; tsq += v * v }
             let n = Float(tw * th)
             let tmean = tsum / n
-            let tvar = max(tsq / n - tmean * tmean, 1e-6)
+            let tvar = tsq / n - tmean * tmean
+            if tvar <= 1e-4 { continue }        // 模板太平（无纹理），NCC 不可靠，跳过
             let tstd = tvar.squareRoot()
 
             let iw = fg.w + 1, ih = fg.h + 1
@@ -155,14 +156,18 @@ public enum TemplateMatcher {
                     let s = boxSum(ii, x, y)
                     let s2 = boxSum(ii2, x, y)
                     let wmean = s / n
-                    let wvar = max(s2 / n - wmean * wmean, 1e-6)
+                    let wvar = s2 / n - wmean * wmean
+                    // 关键：窗口方差太小（纯色区域）直接跳过。
+                    // 之前用 max(wvar, 1e-6) 兜底，会把噪声除以 0.001 -> NCC 出现 6.85 / 8.49 这种非物理分数
+                    if wvar <= 1e-4 { x += step; continue }
                     var dot: Float = 0
                     for ty in 0..<th {
                         let frow = (y + ty) * fg.w + x
                         let trow = ty * tw
                         for tx in 0..<tw { dot += fg.px[frow + tx] * tg.px[trow + tx] }
                     }
-                    let ncc = (dot / n - wmean * tmean) / (tstd * wvar.squareRoot())
+                    var ncc = (dot / n - wmean * tmean) / (tstd * wvar.squareRoot())
+                    if ncc > 1 { ncc = 1 } else if ncc < -1 { ncc = -1 }
                     if ncc > best { best = ncc; bestX = x; bestY = y }
                     x += step
                 }
@@ -185,3 +190,4 @@ public enum TemplateMatcher {
         return out
     }
 }
+

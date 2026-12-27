@@ -29,6 +29,7 @@ struct ContentView: View {
 
                 Section(header: Text("② 开关")) {
                     Toggle("自动点击", isOn: $settings.autoTapEnabled)
+                    Toggle("只标注不点击（调试）", isOn: $settings.dryRun)
                     Toggle("悬浮标注", isOn: $settings.overlayEnabled)
                     Toggle("静音后台保活", isOn: $settings.keepAliveEnabled)
                     Toggle("启用 OCR", isOn: $settings.ocrEnabled)
@@ -121,6 +122,7 @@ struct ContentView: View {
         }
     }
 }
+
 
 
 

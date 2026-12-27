@@ -123,7 +123,7 @@ final class LivePipeline {
 
         var tapped: String? = nil
         let now = CFAbsoluteTimeGetCurrent()
-        if s.autoTapEnabled, let best = dets.first {
+        if s.autoTapEnabled && !s.dryRun, let best = dets.first {
             let okCool = (lastTapAt[best.label] ?? 0) + s.cooldownMs / 1000.0 < now
             let okGap = lastAnyTap + s.tapIntervalMs / 1000.0 < now
             if okCool && okGap {
@@ -164,6 +164,7 @@ final class LivePipeline {
         }
     }
 }
+
 
 
 
