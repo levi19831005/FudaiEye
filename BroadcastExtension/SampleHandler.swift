@@ -70,9 +70,9 @@ final class SampleHandler: RPBroadcastSampleHandler {
             let sx = CGFloat(dstW) / CGFloat(srcW)
             let sy = CGFloat(dstH) / CGFloat(srcH)
             let scaled = ci.transformed(by: CGAffineTransform(scaleX: sx, y: sy))
-            ciContext.render(scaled, to: ctx,
-                             bounds: CGRect(x: 0, y: 0, width: dstW, height: dstH),
-                             colorSpace: CGColorSpaceCreateDeviceRGB())
+            let rect = CGRect(x: 0, y: 0, width: dstW, height: dstH)
+            guard let cg = ciContext.createCGImage(scaled, from: rect) else { return false }
+            ctx.draw(cg, in: rect)
             return true
         }
         guard rendered else { return }
@@ -81,3 +81,4 @@ final class SampleHandler: RPBroadcastSampleHandler {
         sender.send(width: dstW, height: dstH, timestampMs: ts, pixelFormat: fmt, bgra: out)
     }
 }
+
