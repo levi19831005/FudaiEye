@@ -33,6 +33,15 @@ struct ContentView: View {
                     Toggle("静音后台保活", isOn: $settings.keepAliveEnabled)
                     Toggle("启用 OCR", isOn: $settings.ocrEnabled)
                     Toggle("启用模板匹配", isOn: $settings.templateEnabled)
+                    Button("悬浮层自检（画个红框）") {
+                        let box = CGRect(x: 0.28, y: 0.44, width: 0.44, height: 0.09)
+                        OverlayManager.shared.setEnabled(true)
+                        OverlayManager.shared.update(OverlayState(
+                            detections: [Detection(label: "自检", score: 1.0, nx: 0.5, ny: 0.485,
+                                                   box: box, source: "test", priority: 0)],
+                            banner: "自检：悬浮层正常", tappedLabel: nil))
+                        model.log("自检：已下发悬浮层状态")
+                    }
                 }
 
                 Section(header: Text("③ 关键词（每行 词,优先级，越小越先点）")) {
@@ -98,4 +107,5 @@ struct ContentView: View {
         }
     }
 }
+
 

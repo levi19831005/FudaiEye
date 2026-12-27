@@ -56,6 +56,8 @@ final class LivePipeline {
                 AppModel.shared.broadcastLive = false
                 AppModel.shared.statusText = "等待录屏广播…（点上面圆形按钮开录屏）"
             }
+            OverlayManager.shared.update(OverlayState(detections: [],
+                banner: "无画面：先点广播按钮开录屏", tappedLabel: nil))
             return
         }
         if raw.timestampMs == lastTs {
@@ -64,6 +66,8 @@ final class LivePipeline {
                     AppModel.shared.broadcastLive = false
                     AppModel.shared.statusText = "画面已停，检查录屏广播是否还开着"
                 }
+                OverlayManager.shared.update(OverlayState(detections: [],
+                    banner: "画面已停：检查录屏广播", tappedLabel: nil))
             }
             return
         }
@@ -114,6 +118,7 @@ final class LivePipeline {
         }
 
         let banner = dets.first.map { String(format: "下一步: %@ (%.2f)", $0.label, $0.score) } ?? "未发现目标"
+        if dets.isEmpty { AppModel.shared.log(String(format: "本帧未识别到目标 (%.0fms, %dx%d)", ms, frame.width, frame.height)) }
         OverlayManager.shared.update(OverlayState(detections: dets, banner: banner, tappedLabel: tapped))
 
         frameCounter += 1
@@ -126,4 +131,5 @@ final class LivePipeline {
         }
     }
 }
+
 

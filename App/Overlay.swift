@@ -114,6 +114,7 @@ final class OverlayManager {
         window = w
         vc = c
         w.isHidden = false
+        AppModel.shared.log("悬浮层窗口已创建 level=\(w.windowLevel.rawValue) frame=\(w.frame)")
     }
 
     func update(_ state: OverlayState?) {
@@ -126,3 +127,4 @@ final class OverlayManager {
         }
     }
 }
+
