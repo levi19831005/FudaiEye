@@ -83,14 +83,14 @@ final class Settings: ObservableObject {
         tapIntervalMs = ud.double(forKey: "tapIntervalMs")
         cooldownMs = ud.double(forKey: "cooldownMs")
         rotationRaw = ud.integer(forKey: "rotationRaw")
-        keywordsText = ud.string(forKey: "keywordsText") ?? ""
         // 迁移：老版本存的词表里没有「福袋」，补一条（福袋挂件下面一般有「福袋」两个字）
-        if !keywordsText.contains("福袋") {
-            keywordsText += "\n福袋,5"
-        }
+        var kw = ud.string(forKey: "keywordsText") ?? ""
+        if !kw.contains("福袋") { kw += "\n福袋,5" }
+        keywordsText = kw
         templatePriorityText = ud.string(forKey: "templatePriorityText") ?? ""
     }
 }
+
 
 
 
