@@ -26,6 +26,10 @@ public enum TemplateBank {
         for u in items where exts.contains(u.pathExtension.lowercased()) {
             guard let img = UIImage(contentsOfFile: u.path)?.cgImage else { continue }
             let name = u.deletingPathExtension().lastPathComponent
+            if let img0 = UIImage(contentsOfFile: u.path)?.cgImage, min(img0.width, img0.height) < 28 {
+                NSLog("[FudaiEye] 跳过过小模板 %@ (%dx%d)", name, img0.width, img0.height)
+                continue
+            }
             let prioFile = u.deletingPathExtension().appendingPathExtension("txt")
             var prio = 20
             if let s = try? String(contentsOf: prioFile), let v = Int(s.trimmingCharacters(in: .whitespacesAndNewlines)) { prio = v }
@@ -190,4 +194,5 @@ public enum TemplateMatcher {
         return out
     }
 }
+
 

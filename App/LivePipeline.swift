@@ -33,6 +33,14 @@ final class LivePipeline {
         started = true
         _ = server.start()
         try? FileManager.default.createDirectory(at: templatesDir, withIntermediateDirectories: true)
+        // 内置模板：首次启动写进 Documents/FudaiEye/templates/fudai.png（用户自己放的优先，不覆盖）
+        if let bundled = Bundle.main.url(forResource: "fudai", withExtension: "png") {
+            let dst = templatesDir.appendingPathComponent("fudai.png")
+            if !FileManager.default.fileExists(atPath: dst.path) {
+                try? FileManager.default.copyItem(at: bundled, to: dst)
+                AppModel.shared.log("已写入内置模板 fudai.png (57x36)")
+            }
+        }
         let t = DispatchSource.makeTimerSource(queue: tickQueue)
         t.schedule(deadline: .now() + 0.3, repeating: .milliseconds(250))
         t.setEventHandler { [weak self] in self?.tick() }
@@ -164,6 +172,7 @@ final class LivePipeline {
         }
     }
 }
+
 
 
 
