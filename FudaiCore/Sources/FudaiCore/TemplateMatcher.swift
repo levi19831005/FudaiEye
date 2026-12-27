@@ -21,6 +21,7 @@ public struct Template {
 public enum TemplateBank {
     public static func load(dir: URL) -> [Template] {
         var out: [Template] = []
+        var byName: [String: Template] = [:]
         guard let items = try? FileManager.default.contentsOfDirectory(at: dir, includingPropertiesForKeys: nil) else { return out }
         let exts: Set<String> = ["png", "jpg", "jpeg"]
         for u in items where exts.contains(u.pathExtension.lowercased()) {
@@ -33,8 +34,16 @@ public enum TemplateBank {
             let prioFile = u.deletingPathExtension().appendingPathExtension("txt")
             var prio = 20
             if let s = try? String(contentsOf: prioFile), let v = Int(s.trimmingCharacters(in: .whitespacesAndNewlines)) { prio = v }
-            if let t = makeTemplate(name: name, priority: prio, cg: img) { out.append(t) }
+            if let t = makeTemplate(name: name, priority: prio, cg: img) {
+                // 同名模板（如 fudai.jpg + fudai.png）只留大的那张
+                if let old = byName[name] {
+                    if min(t.w, t.h) > min(old.w, old.h) { byName[name] = t }
+                } else {
+                    byName[name] = t
+                }
+            }
         }
+        out = byName.values.sorted { $0.name < $1.name }
         return out
     }
 
@@ -194,5 +203,6 @@ public enum TemplateMatcher {
         return out
     }
 }
+
 
 
