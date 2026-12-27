@@ -20,6 +20,7 @@ final class LivePipeline {
     private var templatesLoadedAt: CFTimeInterval = 0
     private var started = false
     private var frameCounter = 0
+    private var lastOcrLogAt: CFTimeInterval = 0
 
     var templatesDir: URL {
         let docs = FileManager.default.urls(for: .documentDirectory, in: .userDomainMask)[0]
@@ -118,7 +119,14 @@ final class LivePipeline {
         }
 
         let banner = dets.first.map { String(format: "下一步: %@ (%.2f)", $0.label, $0.score) } ?? "未发现目标"
-        if dets.isEmpty { AppModel.shared.log(String(format: "本帧未识别到目标 (%.0fms, %dx%d)", ms, frame.width, frame.height)) }
+        if dets.isEmpty && now - lastOcrLogAt > 2.0 {
+            lastOcrLogAt = now
+            let err = FudaiDetector.lastOCRError ?? "无错误"
+            let seen = FudaiDetector.lastOCRStrings.joined(separator: " | ")
+            AppModel.shared.log(String(format: "未命中 %.0fms %dx%d | OCR=%@ | 看到: %@",
+                                       ms, frame.width, frame.height, err,
+                                       seen.isEmpty ? "(空)" : seen))
+        }
         OverlayManager.shared.update(OverlayState(detections: dets, banner: banner, tappedLabel: tapped))
 
         frameCounter += 1
@@ -131,5 +139,6 @@ final class LivePipeline {
         }
     }
 }
+
 
 

@@ -11,8 +11,8 @@ public struct DetectConfig {
     public var useOCR: Bool = true
     public var useTemplate: Bool = true
     public var minScore: Float = 0.30        // OCR 置信度下限
-    public var minBoxHeight: Double = 0.018  // 文字框归一化高度下限，过滤弹幕里的小字
-    public var maxTextLength: Int = 8        // 命中字符串最大长度，过滤长句弹幕
+    public var minBoxHeight: Double = 0.012  // 文字框归一化高度下限，过滤弹幕里的小字
+    public var maxTextLength: Int = 12        // 命中字符串最大长度，过滤长句弹幕
     public var templateMinScore: Float = 0.80
     public var templateScale: Int = 8        // 模板匹配下采样倍数
 
@@ -35,21 +35,45 @@ public enum FudaiDetector {
                        shouldInterpolate: false, intent: .defaultIntent)
     }
 
+    /// 最近一次 OCR 看到的原始文本（带置信度），供日志排查"是没帧还是没认出来"
+    public static var lastOCRStrings: [String] = []
+    public static var lastOCRError: String? = nil
+    private static var loggedLanguages = false
+
     public static func ocr(_ img: CGImage, keywords: [Keyword], cfg: DetectConfig) -> [Detection] {
         guard !keywords.isEmpty else { return [] }
         let req = VNRecognizeTextRequest()
-        req.recognitionLevel = .fast
+        // 关键：中文必须用 .accurate。.fast 不支持 zh-Hans，perform 会抛错 -> 0 结果
+        req.recognitionLevel = .accurate
         req.recognitionLanguages = ["zh-Hans", "en-US"]
         req.usesLanguageCorrection = false
-        req.minimumTextHeight = Float(cfg.minBoxHeight)
+        req.minimumTextHeight = 0.008
+        if !loggedLanguages {
+            loggedLanguages = true
+            if let langs = try? req.supportedRecognitionLanguages() {
+                lastOCRError = "supported: " + langs.joined(separator: ",")
+            } else {
+                lastOCRError = "supportedRecognitionLanguages 查询失败"
+            }
+        }
         let handler = VNImageRequestHandler(cgImage: img, options: [:])
-        do { try handler.perform([req]) } catch { return [] }
+        do {
+            try handler.perform([req])
+            lastOCRError = nil
+        } catch {
+            lastOCRError = "perform 失败: \(error.localizedDescription)"
+            lastOCRStrings = []
+            return []
+        }
 
         var out: [Detection] = []
+        var seen: [String] = []
         for obs in (req.results ?? []) {
             guard let cand = obs.topCandidates(1).first else { continue }
+            let raw = cand.string
+            if seen.count < 16 { seen.append(String(format: "%@@%.2f", raw, cand.confidence)) }
             if cand.confidence < cfg.minScore { continue }
-            let text = cand.string.replacingOccurrences(of: " ", with: "")
+            let text = FudaiDetector.normalize(raw)
             if text.count > cfg.maxTextLength { continue }
             let bb = obs.boundingBox   // 归一化，左下角原点
             if Double(bb.height) < cfg.minBoxHeight { continue }
@@ -64,7 +88,14 @@ public enum FudaiDetector {
                 }
             }
         }
+        lastOCRStrings = seen
         return out
+    }
+
+    /// 去掉空白与常见标点，方便关键词命中
+    public static func normalize(_ s: String) -> String {
+        let drop = CharacterSet.whitespacesAndNewlines.union(.punctuationCharacters).union(.symbols)
+        return String(s.unicodeScalars.filter { !drop.contains($0) })
     }
 
     /// 一次完整识别：OCR + 模板匹配
@@ -86,3 +117,5 @@ public enum FudaiDetector {
         return all
     }
 }
+
+

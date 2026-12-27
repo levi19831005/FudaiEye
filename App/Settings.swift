@@ -62,7 +62,7 @@ final class Settings: ObservableObject {
             "templateEnabled": true,
             "minScore": 0.30,
             "templateMinScore": 0.80,
-            "minBoxHeight": 0.018,
+            "minBoxHeight": 0.012,
             "tapIntervalMs": 800.0,
             "cooldownMs": 3000.0,
             "rotationRaw": 0,
@@ -84,3 +84,4 @@ final class Settings: ObservableObject {
         templatePriorityText = ud.string(forKey: "templatePriorityText") ?? ""
     }
 }
+
