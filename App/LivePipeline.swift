@@ -33,12 +33,15 @@ final class LivePipeline {
         started = true
         _ = server.start()
         try? FileManager.default.createDirectory(at: templatesDir, withIntermediateDirectories: true)
-        // 内置模板：首次启动写进 Documents/FudaiEye/templates/fudai.png（用户自己放的优先，不覆盖）
-        if let bundled = Bundle.main.url(forResource: "fudai", withExtension: "png") {
+        // 内置模板：以 base64 存在 bundle 里（.png 会被 Xcode 的 copypng 重编码成全黑，实测过）
+        if let b64url = Bundle.main.url(forResource: "fudai", withExtension: "b64"),
+           let b64 = try? String(contentsOf: b64url, encoding: .utf8),
+           let data = Data(base64Encoded: b64.trimmingCharacters(in: .whitespacesAndNewlines)) {
             let dst = templatesDir.appendingPathComponent("fudai.png")
-            if !FileManager.default.fileExists(atPath: dst.path) {
-                try? FileManager.default.copyItem(at: bundled, to: dst)
-                AppModel.shared.log("已写入内置模板 fudai.png (57x36)")
+            let cur = try? Data(contentsOf: dst)
+            if cur != data {
+                try? data.write(to: dst, options: .atomic)
+                AppModel.shared.log("已写入内置模板 fudai.png (\(data.count) 字节)")
             }
         }
         let t = DispatchSource.makeTimerSource(queue: tickQueue)
@@ -172,6 +175,7 @@ final class LivePipeline {
         }
     }
 }
+
 
 
 
