@@ -38,7 +38,8 @@ final class LivePipeline {
         t.setEventHandler { [weak self] in self?.tick() }
         t.resume()
         timer = t
-        AppModel.shared.log("pipeline 启动，监听 127.0.0.1:\(FrameProtocol.defaultPort)，模板目录 \(templatesDir.path)")
+        let kw = Settings.shared.keywords
+        AppModel.shared.log("pipeline 启动，监听 127.0.0.1:\(FrameProtocol.defaultPort)，关键词 \(kw.count) 条，OCR=\(Settings.shared.ocrEnabled)，模板 \(templates.count) 个")
     }
 
     private func reloadTemplatesIfNeeded() {
@@ -107,6 +108,11 @@ final class LivePipeline {
             }
         }
 
+        var bsum = 0, bn = 0, bi = 0
+        let bl = frame.bgra.count
+        while bi < bl { bsum += Int(frame.bgra[bi]); bn += 1; bi += 4001 }
+        let brightness = bn > 0 ? bsum / bn : 0
+
         let t0 = CFAbsoluteTimeGetCurrent()
         let dets = FudaiDetector.detect(frame: frame, keywords: s.keywords, templates: templates, cfg: cfg)
         let ms = (CFAbsoluteTimeGetCurrent() - t0) * 1000.0
@@ -137,8 +143,8 @@ final class LivePipeline {
             let err = FudaiDetector.lastOCRError ?? "无错误"
             let seen = FudaiDetector.lastOCRStrings.joined(separator: " | ")
             let langs = FudaiDetector.supportedLanguages.prefix(6).joined(separator: ",")
-            AppModel.shared.log(String(format: "未命中 %.0fms %dx%d | OCR=%@ | 语言=%@ | 看到: %@",
-                                       ms, frame.width, frame.height, err, langs,
+            AppModel.shared.log(String(format: "未命中 %.0fms %dx%d 亮度=%d | OCR=%@ | 语言=%@ | 看到: %@",
+                                       ms, frame.width, frame.height, brightness, err, langs,
                                        seen.isEmpty ? "(空)" : seen))
         }
         OverlayManager.shared.update(OverlayState(detections: dets, banner: banner, tappedLabel: tapped))
@@ -153,6 +159,7 @@ final class LivePipeline {
         }
     }
 }
+
 
 
 
