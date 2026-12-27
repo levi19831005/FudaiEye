@@ -143,8 +143,9 @@ final class LivePipeline {
             let err = FudaiDetector.lastOCRError ?? "无错误"
             let seen = FudaiDetector.lastOCRStrings.joined(separator: " | ")
             let langs = FudaiDetector.supportedLanguages.prefix(6).joined(separator: ",")
-            AppModel.shared.log(String(format: "未命中 %.0fms %dx%d 亮度=%d | OCR=%@ | 语言=%@ | 看到: %@",
-                                       ms, frame.width, frame.height, brightness, err, langs,
+            AppModel.shared.log(String(format: "未命中 %.0fms %dx%d 亮度=%d 源格式=%@ | OCR=%@ | 语言=%@ | 看到: %@",
+                                       ms, frame.width, frame.height, brightness,
+                                       FrameProtocol.fourCC(FrameServer.lastPixelFormat), err, langs,
                                        seen.isEmpty ? "(空)" : seen))
         }
         OverlayManager.shared.update(OverlayState(detections: dets, banner: banner, tappedLabel: tapped))
@@ -159,6 +160,7 @@ final class LivePipeline {
         }
     }
 }
+
 
 
 

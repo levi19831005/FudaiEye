@@ -2,7 +2,7 @@
 // App（FrameServer）与 Broadcast 扩展（FrameSender）之间的本机 TCP 帧协议（两 target 共用）
 //
 // 帧格式（小端）：
-//   Header 24 字节：magic u32("SHF1") | width u32 | height u32 | bytesPerRow u32 | timestampMs u64
+//   Header 28 字节：magic u32("SHF1") | width u32 | height u32 | bytesPerRow u32 | timestampMs u64 | pixelFormat u32
 //   Payload：BGRA8888 像素数据，无行填充，长度 = bytesPerRow * height
 
 import Foundation
@@ -10,7 +10,7 @@ import Foundation
 public enum FrameProtocol {
     public static let magic: UInt32 = 0x31464853   // 小端字节 'S' 'H' 'F' '1'
     public static let defaultPort: UInt16 = 45671
-    public static let headerSize = 24
+    public static let headerSize = 28
     public static let maxWidth = 4096
     public static let maxHeight = 8192
     public static let maxPayload = 64 * 1024 * 1024
@@ -20,9 +20,11 @@ public enum FrameProtocol {
         public let height: Int
         public let bytesPerRow: Int
         public let timestampMs: UInt64
+        public let pixelFormat: UInt32
     }
 
-    public static func encodeHeader(width: Int, height: Int, bytesPerRow: Int, timestampMs: UInt64) -> [UInt8] {
+    public static func encodeHeader(width: Int, height: Int, bytesPerRow: Int,
+                                    timestampMs: UInt64, pixelFormat: UInt32 = 0) -> [UInt8] {
         var h = [UInt8](repeating: 0, count: headerSize)
         putU32(&h, 0, magic)
         putU32(&h, 4, UInt32(truncatingIfNeeded: width))
@@ -31,6 +33,7 @@ public enum FrameProtocol {
         for i in 0..<8 {
             h[16 + i] = UInt8((timestampMs >> (8 * UInt64(i))) & 0xff)
         }
+        putU32(&h, 24, pixelFormat)
         return h
     }
 
@@ -44,7 +47,15 @@ public enum FrameProtocol {
         for i in 0..<8 {
             ts |= UInt64(bytes[16 + i]) << (8 * UInt64(i))
         }
-        return Header(width: w, height: h, bytesPerRow: bpr, timestampMs: ts)
+        let fmt = getU32(bytes, 24)
+        return Header(width: w, height: h, bytesPerRow: bpr, timestampMs: ts, pixelFormat: fmt)
+    }
+
+    /// 把 FourCC 打成可读串，例如 1111970369 -> "BGRA"
+    public static func fourCC(_ v: UInt32) -> String {
+        let b = [UInt8((v >> 24) & 0xff), UInt8((v >> 16) & 0xff), UInt8((v >> 8) & 0xff), UInt8(v & 0xff)]
+        let s = String(bytes: b, encoding: .ascii) ?? "?"
+        return s.trimmingCharacters(in: .whitespaces)
     }
 
     private static func putU32(_ arr: inout [UInt8], _ off: Int, _ v: UInt32) {
@@ -61,4 +72,3 @@ public enum FrameProtocol {
             | (UInt32(arr[off + 3]) << 24)
     }
 }
-

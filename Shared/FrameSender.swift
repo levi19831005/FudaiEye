@@ -21,7 +21,7 @@ final class FrameSender {
     }
 
     /// 发送一帧；未连接时每 0.4s 尝试重连一次，连不上就丢帧（不阻塞录屏管线）
-    func send(width: Int, height: Int, timestampMs: UInt64, bgra: [UInt8]) {
+    func send(width: Int, height: Int, timestampMs: UInt64, pixelFormat: UInt32 = 0, bgra: [UInt8]) {
         lock.lock()
         defer { lock.unlock() }
         if fd < 0 {
@@ -31,7 +31,7 @@ final class FrameSender {
             fd = FrameSender.connectLoopback(port: FrameProtocol.defaultPort)
             if fd < 0 { return }
         }
-        var packet = FrameProtocol.encodeHeader(width: width, height: height, bytesPerRow: width * 4, timestampMs: timestampMs)
+        var packet = FrameProtocol.encodeHeader(width: width, height: height, bytesPerRow: width * 4, timestampMs: timestampMs, pixelFormat: pixelFormat)
         packet.reserveCapacity(packet.count + bgra.count)
         packet.append(contentsOf: bgra)
         if !FrameSender.writeAll(fd: fd, bytes: packet, timeoutMs: 120) {
@@ -92,4 +92,5 @@ final class FrameSender {
         return true
     }
 }
+
 

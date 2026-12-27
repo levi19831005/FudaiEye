@@ -6,6 +6,9 @@ import Darwin
 import FudaiCore
 
 final class FrameServer {
+
+    /// 最近一帧的原始像素格式（FourCC），供日志排查
+    static var lastPixelFormat: UInt32 = 0
     private var listenFD: Int32 = -1
     private var clientFD: Int32 = -1
     private let lock = NSLock()
@@ -112,6 +115,7 @@ final class FrameServer {
             if !alive { break }
             guard FrameServer.readExact(fd: fd, buf: &header, count: headerSize) else { break }
             guard let h = FrameProtocol.decodeHeader(header) else { break }
+            FrameServer.lastPixelFormat = h.pixelFormat
             guard h.width > 0, h.height > 0, h.width <= FrameProtocol.maxWidth, h.height <= FrameProtocol.maxHeight,
                   h.bytesPerRow >= h.width * 4, h.bytesPerRow <= h.width * 8 else { break }
             let payload = h.bytesPerRow * h.height
@@ -160,4 +164,5 @@ final class FrameServer {
         return true
     }
 }
+
 
