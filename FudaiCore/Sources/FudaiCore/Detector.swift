@@ -38,6 +38,7 @@ public enum FudaiDetector {
     /// 最近一次 OCR 看到的原始文本（带置信度），供日志排查"是没帧还是没认出来"
     public static var lastOCRStrings: [String] = []
     public static var lastOCRError: String? = nil
+    public static var supportedLanguages: [String] = []
     private static var loggedLanguages = false
 
     public static func ocr(_ img: CGImage, keywords: [Keyword], cfg: DetectConfig) -> [Detection] {
@@ -50,11 +51,7 @@ public enum FudaiDetector {
         req.minimumTextHeight = 0.008
         if !loggedLanguages {
             loggedLanguages = true
-            if let langs = try? req.supportedRecognitionLanguages() {
-                lastOCRError = "supported: " + langs.joined(separator: ",")
-            } else {
-                lastOCRError = "supportedRecognitionLanguages 查询失败"
-            }
+            supportedLanguages = (try? req.supportedRecognitionLanguages()) ?? []
         }
         let handler = VNImageRequestHandler(cgImage: img, options: [:])
         do {
@@ -92,6 +89,24 @@ public enum FudaiDetector {
         return out
     }
 
+    /// 调试用：对任意 CGImage 跑一次"不做任何过滤"的 OCR，返回全部文本
+    public static func debugOCR(_ img: CGImage) -> (strings: [String], error: String?) {
+        let req = VNRecognizeTextRequest()
+        req.recognitionLevel = .accurate
+        req.recognitionLanguages = ["zh-Hans", "en-US"]
+        req.usesLanguageCorrection = true
+        req.minimumTextHeight = 0.0
+        let handler = VNImageRequestHandler(cgImage: img, options: [:])
+        do {
+            try handler.perform([req])
+        } catch {
+            return ([], "perform 失败: \(error.localizedDescription)")
+        }
+        let res = (req.results ?? []).compactMap { $0.topCandidates(1).first }
+        let strs = res.map { String(format: "%@@%.2f", $0.string, $0.confidence) }
+        return (strs, nil)
+    }
+
     /// 去掉空白与常见标点，方便关键词命中
     public static func normalize(_ s: String) -> String {
         let drop = CharacterSet.whitespacesAndNewlines.union(.punctuationCharacters).union(.symbols)
@@ -117,5 +132,6 @@ public enum FudaiDetector {
         return all
     }
 }
+
 
 

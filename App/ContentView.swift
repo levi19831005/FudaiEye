@@ -33,6 +33,20 @@ struct ContentView: View {
                     Toggle("静音后台保活", isOn: $settings.keepAliveEnabled)
                     Toggle("启用 OCR", isOn: $settings.ocrEnabled)
                     Toggle("启用模板匹配", isOn: $settings.templateEnabled)
+                    Button("OCR 自检（识别本 App 屏幕）") {
+                        if let w = UIApplication.shared.windows.first(where: { $0.isKeyWindow }) {
+                            let r = UIGraphicsImageRenderer(bounds: w.bounds)
+                            let img = r.image { _ in w.drawHierarchy(in: w.bounds, afterScreenUpdates: true) }
+                            if let cg = img.cgImage {
+                                let res = FudaiDetector.debugOCR(cg)
+                                model.log("OCR自检 \(Int(img.size.width))x\(Int(img.size.height)) 看到 \(res.strings.count) 条: \(res.strings.prefix(8).joined(separator: " | ")) err=\(res.error ?? "-")")
+                            } else {
+                                model.log("OCR自检: 截图转 CGImage 失败")
+                            }
+                        } else {
+                            model.log("OCR自检: 没有 keyWindow")
+                        }
+                    }
                     Button("悬浮层自检（画个红框）") {
                         let box = CGRect(x: 0.28, y: 0.44, width: 0.44, height: 0.09)
                         OverlayManager.shared.setEnabled(true)
@@ -107,5 +121,6 @@ struct ContentView: View {
         }
     }
 }
+
 
 

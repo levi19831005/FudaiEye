@@ -21,6 +21,7 @@ final class LivePipeline {
     private var started = false
     private var frameCounter = 0
     private var lastOcrLogAt: CFTimeInterval = 0
+    private var lastDumpAt: CFTimeInterval = 0
 
     var templatesDir: URL {
         let docs = FileManager.default.urls(for: .documentDirectory, in: .userDomainMask)[0]
@@ -94,6 +95,14 @@ final class LivePipeline {
         cfg.templateMinScore = Float(s.templateMinScore)
         cfg.minBoxHeight = s.minBoxHeight
 
+        // 每 2 秒把送进 OCR 的那张图落盘，Files App -> 我的 iPhone -> 福袋助手 -> FudaiEye/frame.png
+        let dumpNow = CFAbsoluteTimeGetCurrent()
+        if dumpNow - lastDumpAt > 2.0, let cgDump = FudaiDetector.makeCGImage(frame) {
+            lastDumpAt = dumpNow
+            let docs = FileManager.default.urls(for: .documentDirectory, in: .userDomainMask)[0]
+            FrameDump.savePNG(cgDump, to: docs.appendingPathComponent("FudaiEye/frame.png"))
+        }
+
         let t0 = CFAbsoluteTimeGetCurrent()
         let dets = FudaiDetector.detect(frame: frame, keywords: s.keywords, templates: templates, cfg: cfg)
         let ms = (CFAbsoluteTimeGetCurrent() - t0) * 1000.0
@@ -123,8 +132,9 @@ final class LivePipeline {
             lastOcrLogAt = now
             let err = FudaiDetector.lastOCRError ?? "无错误"
             let seen = FudaiDetector.lastOCRStrings.joined(separator: " | ")
-            AppModel.shared.log(String(format: "未命中 %.0fms %dx%d | OCR=%@ | 看到: %@",
-                                       ms, frame.width, frame.height, err,
+            let langs = FudaiDetector.supportedLanguages.prefix(6).joined(separator: ",")
+            AppModel.shared.log(String(format: "未命中 %.0fms %dx%d | OCR=%@ | 语言=%@ | 看到: %@",
+                                       ms, frame.width, frame.height, err, langs,
                                        seen.isEmpty ? "(空)" : seen))
         }
         OverlayManager.shared.update(OverlayState(detections: dets, banner: banner, tappedLabel: tapped))
@@ -139,6 +149,7 @@ final class LivePipeline {
         }
     }
 }
+
 
 
 
