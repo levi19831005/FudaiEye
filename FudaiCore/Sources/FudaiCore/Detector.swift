@@ -13,7 +13,7 @@ public struct DetectConfig {
     public var minScore: Float = 0.45        // OCR 置信度下限
     public var minBoxHeight: Double = 0.012  // 文字框归一化高度下限，过滤弹幕里的小字
     public var maxTextLength: Int = 12        // 命中字符串最大长度，过滤长句弹幕
-    public var templateMinScore: Float = 0.75
+    public var templateMinScore: Float = 0.70
     public var templateScale: Int = 8        // 模板匹配下采样倍数
 
     public init() {}
@@ -131,6 +131,7 @@ public enum FudaiDetector {
         return all
     }
 }
+
 
 
 

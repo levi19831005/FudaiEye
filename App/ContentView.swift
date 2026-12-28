@@ -34,6 +34,9 @@ struct ContentView: View {
                     Toggle("静音后台保活", isOn: $settings.keepAliveEnabled)
                     Toggle("启用 OCR", isOn: $settings.ocrEnabled)
                     Toggle("启用模板匹配", isOn: $settings.templateEnabled)
+                    Button("保存当前帧（带时间戳）") {
+                        LivePipeline.shared.saveCurrentFrame()
+                    }
                     Button("OCR 自检（识别本 App 屏幕）") {
                         if let w = UIApplication.shared.windows.first(where: { $0.isKeyWindow }) {
                             let r = UIGraphicsImageRenderer(bounds: w.bounds)
@@ -122,6 +125,7 @@ struct ContentView: View {
         }
     }
 }
+
 
 
 

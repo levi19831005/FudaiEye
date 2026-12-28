@@ -22,6 +22,7 @@ final class LivePipeline {
     private var frameCounter = 0
     private var lastOcrLogAt: CFTimeInterval = 0
     private var lastDumpAt: CFTimeInterval = 0
+    private var lastFrame: RawFrame?
 
     var templatesDir: URL {
         let docs = FileManager.default.urls(for: .documentDirectory, in: .userDomainMask)[0]
@@ -100,10 +101,34 @@ final class LivePipeline {
         workQueue.async { [weak self] in self?.step(raw) }
     }
 
+    /// 「保存当前帧」按钮：把最近一帧带时间戳存到 Documents/FudaiEye/captures/frame_YYYYMMDD_HHMMSS.png
+    func saveCurrentFrame() {
+        workQueue.async { [weak self] in
+            guard let self = self, let f = self.lastFrame else {
+                AppModel.shared.log("保存当前帧失败：还没收到画面")
+                return
+            }
+            let df = DateFormatter()
+            df.dateFormat = "yyyyMMdd_HHmmss"
+            let name = "frame_\(df.string(from: Date())).png"
+            let docs = FileManager.default.urls(for: .documentDirectory, in: .userDomainMask)[0]
+            let dir = docs.appendingPathComponent("FudaiEye/captures", isDirectory: true)
+            try? FileManager.default.createDirectory(at: dir, withIntermediateDirectories: true)
+            guard let cg = FudaiDetector.makeCGImage(f) else {
+                AppModel.shared.log("保存当前帧失败：CGImage 为空")
+                return
+            }
+            FrameDump.savePNG(cg, to: dir.appendingPathComponent(name))
+            let best = TemplateMatcher.lastBest.map { String(format: "%@:%.2f", $0.name, $0.score) } ?? "-"
+            AppModel.shared.log("已保存当前帧 \(name) (\(f.width)x\(f.height)) 模板最高=\(best)")
+        }
+    }
+
     private func step(_ raw: RawFrame) {
         let s = Settings.shared
         let oriented = FrameGeometry.orient(raw, mode: s.rotation)
         let frame = oriented.frame
+        lastFrame = frame
         reloadTemplatesIfNeeded()
 
         var cfg = DetectConfig()
@@ -177,6 +202,7 @@ final class LivePipeline {
         }
     }
 }
+
 
 
 
