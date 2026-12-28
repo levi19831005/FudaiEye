@@ -34,14 +34,16 @@ final class LivePipeline {
         _ = server.start()
         try? FileManager.default.createDirectory(at: templatesDir, withIntermediateDirectories: true)
         // 内置模板：以 base64 存在 bundle 里（.png 会被 Xcode 的 copypng 重编码成全黑，实测过）
-        if let b64url = Bundle.main.url(forResource: "fudai", withExtension: "b64"),
-           let b64 = try? String(contentsOf: b64url, encoding: .utf8),
-           let data = Data(base64Encoded: b64.trimmingCharacters(in: .whitespacesAndNewlines)) {
-            let dst = templatesDir.appendingPathComponent("fudai.png")
-            let cur = try? Data(contentsOf: dst)
-            if cur != data {
-                try? data.write(to: dst, options: .atomic)
-                AppModel.shared.log("已写入内置模板 fudai.png (\(data.count) 字节)")
+        if let urls = Bundle.main.urls(forResourcesWithExtension: "b64", subdirectory: nil) {
+            for u in urls {
+                guard let b64 = try? String(contentsOf: u, encoding: .utf8),
+                      let data = Data(base64Encoded: b64.trimmingCharacters(in: .whitespacesAndNewlines)) else { continue }
+                let name = u.deletingPathExtension().lastPathComponent + ".png"
+                let dst = templatesDir.appendingPathComponent(name)
+                if (try? Data(contentsOf: dst)) != data {
+                    try? data.write(to: dst, options: .atomic)
+                    AppModel.shared.log("已写入内置模板 \(name) (\(data.count) 字节)")
+                }
             }
         }
         let t = DispatchSource.makeTimerSource(queue: tickQueue)
@@ -175,6 +177,7 @@ final class LivePipeline {
         }
     }
 }
+
 
 
 

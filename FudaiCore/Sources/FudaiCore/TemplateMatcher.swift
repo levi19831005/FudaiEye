@@ -118,6 +118,28 @@ public enum TemplateMatcher {
         return (tw, th, out)
     }
 
+    /// 取 RawFrame 某块区域的平均 RGB（0..1）
+    static func meanColor(_ f: RawFrame, x: Int, y: Int, w: Int, h: Int) -> (r: Float, g: Float, b: Float) {
+        let x0 = max(0, x), y0 = max(0, y)
+        let x1 = min(f.width, x + w), y1 = min(f.height, y + h)
+        guard x1 > x0, y1 > y0 else { return (0, 0, 0) }
+        let sx = max(1, (x1 - x0) / 10), sy = max(1, (y1 - y0) / 10)
+        var sr: Float = 0, sg: Float = 0, sb: Float = 0, n: Float = 0
+        var yy = y0
+        while yy < y1 {
+            var xx = x0
+            while xx < x1 {
+                let p = (yy * f.width + xx) * 4
+                sb += Float(f.bgra[p]); sg += Float(f.bgra[p + 1]); sr += Float(f.bgra[p + 2])
+                n += 1
+                xx += sx
+            }
+            yy += sy
+        }
+        guard n > 0 else { return (0, 0, 0) }
+        return (sr / n / 255, sg / n / 255, sb / n / 255)
+    }
+
     public static func match(frame: RawFrame, templates: [Template], minScore: Float) -> [Detection] {
         var out: [Detection] = []
         var bestOverall: Best? = nil
@@ -192,7 +214,10 @@ public enum TemplateMatcher {
             if bestOverall == nil || best > bestOverall!.score {
                 bestOverall = Best(name: t.name, score: best, nx: nx, ny: ny)
             }
-            if best >= minScore {
+            // 颜色闸门：福袋袋子是紫/粉色（B、R 明显高于 G）；红底/白底的误检 B-G 是负的
+            let col = meanColor(frame, x: bestX * scale, y: bestY * scale, w: tw * scale, h: th * scale)
+            let purple = (col.b - col.g) > 0.05
+            if best >= minScore && purple {
                 let box = CGRect(x: Double(bestX) / Double(fg.w), y: Double(bestY) / Double(fg.h),
                                  width: Double(tw) / Double(fg.w), height: Double(th) / Double(fg.h))
                 out.append(Detection(label: t.name, score: best, nx: nx, ny: ny, box: box,
@@ -203,6 +228,7 @@ public enum TemplateMatcher {
         return out
     }
 }
+
 
 
 
