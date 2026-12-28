@@ -184,8 +184,11 @@ public enum TemplateMatcher {
 
             var best: Float = -1
             var bestX = 0, bestY = 0
-            var y = 0
-            while y <= fg.h - th {
+            // 福袋挂件固定在画面上部（实测 y≈0.17），只搜 5%~35% 高度：既提速又去误检
+            let roiTop = Int(Double(fg.h) * 0.05)
+            let roiBottom = min(fg.h - th, Int(Double(fg.h) * 0.35))
+            var y = roiTop
+            while y <= roiBottom {
                 var x = 0
                 while x <= fg.w - tw {
                     let s = boxSum(ii, x, y)
@@ -209,6 +212,31 @@ public enum TemplateMatcher {
                 y += step
             }
 
+            // 粗搜索步长 2 会错过最佳对齐（实测同一点 0.66 vs 0.92），在最佳点附近按步长 1 精修
+            if best > -1 {
+                let cy = bestY, cx = bestX
+                for dy in -2...2 {
+                    for dx in -2...2 {
+                        let yy = cy + dy, xx = cx + dx
+                        if yy < 0 || xx < 0 || yy + th > fg.h || xx + tw > fg.w { continue }
+                        let s = boxSum(ii, xx, yy)
+                        let s2 = boxSum(ii2, xx, yy)
+                        let wmean = s / n
+                        let wvar = s2 / n - wmean * wmean
+                        if wvar <= 1e-4 { continue }
+                        var dot: Float = 0
+                        for ty in 0..<th {
+                            let frow = (yy + ty) * fg.w + xx
+                            let trow = ty * tw
+                            for tx in 0..<tw { dot += fg.px[frow + tx] * tg.px[trow + tx] }
+                        }
+                        var ncc = (dot / n - wmean * tmean) / (tstd * wvar.squareRoot())
+                        if ncc > 1 { ncc = 1 } else if ncc < -1 { ncc = -1 }
+                        if ncc > best { best = ncc; bestX = xx; bestY = yy }
+                    }
+                }
+            }
+
             let nx = (Double(bestX) + Double(tw) / 2.0) / Double(fg.w)
             let ny = (Double(bestY) + Double(th) / 2.0) / Double(fg.h)
             if bestOverall == nil || best > bestOverall!.score {
@@ -228,6 +256,7 @@ public enum TemplateMatcher {
         return out
     }
 }
+
 
 
 
